@@ -1,6 +1,6 @@
 {
   "name": "remnote-ai-queue-grader",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "RemNote review queue AI grader and MCQ plugin using your own OpenAI-compatible API.",
   "main": "index.js",
   "scripts": {

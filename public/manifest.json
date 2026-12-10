@@ -7,7 +7,7 @@
   "version": {
     "major": 1,
     "minor": 0,
-    "patch": 0
+    "patch": 1
   },
   "description": "使用自己的 OpenAI 兼容 API 批改复习回答并生成多选题。",
   "enableOnMobile": true,
