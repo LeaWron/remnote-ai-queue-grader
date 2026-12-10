@@ -1,0 +1,1 @@
+{"compilerOptions":{"target":"ES2020","module":"ESNext","moduleResolution":"node","jsx":"react","strict":true,"esModuleInterop":true,"skipLibCheck":true,"lib":["DOM","ES2020"],"types":["node","react","react-dom"]},"include":["src","tests"]}

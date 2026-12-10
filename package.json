@@ -1,0 +1,34 @@
+{
+  "name": "remnote-ai-queue-grader",
+  "version": "1.0.0",
+  "description": "RemNote review queue AI grader and MCQ plugin using your own OpenAI-compatible API.",
+  "main": "index.js",
+  "scripts": {
+    "dev": "webpack serve --mode development",
+    "build": "node scripts/validate-manifest.cjs && webpack --mode production",
+    "test": "tsx --test tests/*.test.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "keywords": [],
+  "author": "leawron",
+  "license": "ISC",
+  "type": "commonjs",
+  "dependencies": {
+    "@remnote/plugin-sdk": "^0.0.46",
+    "react": "^17.0.2",
+    "react-dom": "^17.0.2"
+  },
+  "devDependencies": {
+    "@types/react": "^17.0.94",
+    "@types/react-dom": "^17.0.26",
+    "copy-webpack-plugin": "^14.0.0",
+    "html-webpack-plugin": "^5.6.8",
+    "ts-loader": "^9.6.2",
+    "tsx": "^4.23.15",
+    "typescript": "~5.9.3",
+    "webpack": "^5.113.0",
+    "webpack-cli": "^7.3.3",
+    "webpack-dev-server": "^6.2.1",
+    "zip-webpack-plugin": "^4.0.3"
+  }
+}

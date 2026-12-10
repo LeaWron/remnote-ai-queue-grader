@@ -1,0 +1,21 @@
+{
+  "manifestVersion": 1,
+  "id": "remnote-ai-queue-grader",
+  "name": "AI Queue Grader",
+  "author": "leawron",
+  "repoUrl": "https://github.com/LeaWron/remnote-ai-queue-grader",
+  "version": {
+    "major": 1,
+    "minor": 0,
+    "patch": 0
+  },
+  "description": "使用自己的 OpenAI 兼容 API 批改复习回答并生成多选题。",
+  "enableOnMobile": true,
+  "requestNative": false,
+  "requiredScopes": [
+    {
+      "type": "All",
+      "level": "ReadCreateModify"
+    }
+  ]
+}
