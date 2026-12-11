@@ -2,11 +2,31 @@
 
 在复习卡片下方，用自己的 OpenAI 兼容 API 批改自由回答，或生成四选项单选/多选题。默认不展示标准答案；多选题提交后才展示正确选项与解析。AI 评估仅供学习参考；采纳评分按钮后会通过 RemNote 原生队列写入复习评分并进入下一张卡片。
 
-## 自托管加载（推荐）
+## 本机后台自启（推荐）
 
-直接将 `https://leawron.github.io/remnote-ai-queue-grader/` 填入 RemNote 的「设置 → 插件 → 构建 → 从 localhost 开发」（Develop from localhost）即可加载，无需在本地开终端。加载后在插件设置中配置自己的 API 地址、密钥和模型。
+RemNote「从 localhost 开发」要求 URL 以 `http://localhost` 开头，**不能直接填写 GitHub Pages 地址**。GitHub Pages 仅保留为在线构建产物托管。推荐使用本项目的零依赖 Node 静态服务：仅监听 `127.0.0.1:8080`、提供 CORS 与禁用缓存；登录后自动后台运行，无需每次打开终端。
 
-`main` 分支更新后，GitHub Actions 自动测试、构建并部署至 GitHub Pages。
+首次进入项目目录并运行 `npm install`、`npm run build`。需要 Node.js 22.15+，请保留项目目录及安装时使用的 Node 路径。
+
+**macOS 安装 / 卸载：**
+
+```sh
+bash scripts/install-macos-autostart.sh
+bash scripts/uninstall-macos-autostart.sh
+```
+
+安装到 `~/Library/LaunchAgents/com.leawron.remnote-ai-queue-grader.plist`，当前用户登录时自动启动；日志为 `~/Library/Logs/remnote-ai-queue-grader.log`。卸载会停止本插件服务并保留项目和日志。
+
+**Windows PowerShell 安装 / 卸载：**
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\install-windows-autostart.ps1
+powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\uninstall-windows-autostart.ps1
+```
+
+注册当前用户登录时静默运行的 `RemNote-AI-Queue-Grader` 计划任务并立即启动，无需管理员权限。若已有 8080 服务，请先自行确认并停止对应服务；安装脚本不会强杀其他进程。
+
+然后在 RemNote「设置 → 插件 → 构建 → 从 localhost 开发」填写 **`http://localhost:8080`**，配置 API 地址、密钥和模型即可。更新源码后运行 `npm run build`，刷新 RemNote 插件即可读取新产物，无需重装自启。手动运行可用 `npm run serve`（仅在 8080 空闲时）；可通过环境变量 `PORT` 改手动服务端口。
 
 ## 本地加载
 
