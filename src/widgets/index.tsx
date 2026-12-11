@@ -40,6 +40,7 @@ async function onActivate(plugin: ReactRNPlugin) {
     ],
   });
   await plugin.settings.registerBooleanSetting({ id: 'autoFocusInput', title: '新卡片自动聚焦输入框', defaultValue: true });
+  await plugin.settings.registerBooleanSetting({ id: 'soundOnComplete', title: 'AI 响应完成提示音', defaultValue: true });
   await plugin.app.registerWidget('queue', WidgetLocation.FlashcardUnder, { dimensions: { width: '100%', height: 'auto' } });
 }
 async function onDeactivate(plugin: ReactRNPlugin) {

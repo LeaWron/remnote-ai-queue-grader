@@ -3,6 +3,7 @@ import { AppEvents, renderWidget, usePlugin } from '@remnote/plugin-sdk';
 import { CardContent, gradeMessages, parseQuiz, Quiz, quizMessages, quizScore, extractGradeScore, RatingMode, RatingOption, recommendedRating } from '../utils/core';
 import { readCurrentCard } from '../utils/card';
 import { chat, chatStream } from '../utils/api';
+import { primeAudio, playCompleteChime } from '../utils/sound';
 import { Markdown } from '../components/Markdown';
 import { RECOMMEND_MESSAGE_TYPE } from '../utils/recommendation';
 function QueueWidget() {
@@ -133,6 +134,7 @@ function QueueWidget() {
   }
   async function run(kind: 'grade' | 'quiz') {
     if (!card || request.current || ratingLock.current || rated || (kind === 'grade' && !answer.trim())) return;
+    primeAudio(); // Must run synchronously inside the click / keyboard user gesture.
     syncRecommendCss(null);
     ++cardVersion.current; // Invalidate an earlier quiz submission still awaiting reveal.
     const snapshot = card;
@@ -142,6 +144,8 @@ function QueueWidget() {
     else { setQuiz(undefined); setSelected([]); setSubmitted(false); setFinalGradeScore(undefined); setQuizRatingReady(false); setRated(false); }
     const timeout = setTimeout(() => controller.abort('timeout'), 90000);
     try {
+      const soundEnabled = await plugin.settings.getSetting<boolean>('soundOnComplete').catch(() => true);
+      if (controller.signal.aborted || request.current !== controller) return;
       const content = kind === 'grade'
         ? await chatStream(plugin, gradeMessages(snapshot, answer), controller.signal, text => {
           if (!controller.signal.aborted && request.current === controller && currentId.current === snapshot.id) setResult(text);
@@ -155,6 +159,10 @@ function QueueWidget() {
         await revealAnswer(snapshot.id, () => !controller.signal.aborted && request.current === controller);
         if (!controller.signal.aborted && request.current === controller && currentId.current === snapshot.id) setFinalGradeScore(extractGradeScore(content));
       } else setQuiz(parseQuiz(content));
+      if (soundEnabled !== false && !controller.signal.aborted && request.current === controller) {
+        const completedCard = await readCurrentCard(plugin).catch(() => undefined);
+        if (!controller.signal.aborted && request.current === controller && currentId.current === snapshot.id && completedCard?.id === snapshot.id) playCompleteChime();
+      }
     } catch (e) {
       if (request.current === controller && (!controller.signal.aborted || controller.signal.reason === 'timeout')) setError(controller.signal.reason === 'timeout' ? 'AI 请求超时，请重试。' : e instanceof TypeError ? '网络请求失败，请检查网络、API 地址及服务端 CORS 设置。' : e instanceof Error ? e.message : 'AI 请求失败，请重试。');
     } finally { clearTimeout(timeout); if (request.current === controller) { request.current = undefined; setBusy(false); } }
