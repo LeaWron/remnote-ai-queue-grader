@@ -11,6 +11,6 @@ module.exports = (_, argv) => ({
   resolve: { extensions: ['.tsx', '.ts', '.js'] },
   module: { rules: [{ test: /\.tsx?$/, exclude: /node_modules/, use: 'ts-loader' }] },
   plugins: [new BannerPlugin({ banner: ({ chunk }) => chunk.name.endsWith('-sandbox') ? '' : 'const IMPORT_META=import.meta;', raw: true }), new Html({ inject: false, templateContent: `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"></head><body><script>const name=new URLSearchParams(location.search).get('widgetName')||'index';if(['index','queue'].includes(name)){const s=document.createElement('script');s.type='module';s.src=name+'-sandbox.js';document.body.appendChild(s);}</script></body></html>` }), new Copy({ patterns: [{ from: 'public' }, { from: 'README.md', to: '' }] }), ...(argv.mode === 'production' ? [new Zip({ path: '..', filename: 'PluginZip.zip' })] : [])],
-  devServer: { port: 8080, hot: true, headers: { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'baggage, sentry-trace' } },
+  devServer: { port: Number(process.env.PORT || 18765), hot: true, headers: { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'baggage, sentry-trace' } },
   performance: { hints: false }
 });

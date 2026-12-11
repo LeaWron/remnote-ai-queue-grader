@@ -33,7 +33,7 @@ function createStaticServer(root = path.resolve(__dirname, '../dist')) {
   });
 }
 if (require.main === module) {
-  const port = Number(process.env.PORT || 8080);
+  const port = Number(process.env.PORT || 18765);
   if (!Number.isInteger(port) || port < 1 || port > 65535) { console.error('PORT must be an integer between 1 and 65535'); process.exit(1); }
   const server = createStaticServer();
   server.on('error', error => { console.error(`Static server failed: ${error.code || error.message}`); process.exit(1); });

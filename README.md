@@ -4,7 +4,7 @@
 
 ## 本机后台自启（推荐）
 
-RemNote「从 localhost 开发」要求 URL 以 `http://localhost` 开头，**不能直接填写 GitHub Pages 地址**。GitHub Pages 仅保留为在线构建产物托管。推荐使用本项目的零依赖 Node 静态服务：仅监听 `127.0.0.1:8080`、提供 CORS 与禁用缓存；登录后自动后台运行，无需每次打开终端。
+RemNote「从 localhost 开发」要求 URL 以 `http://localhost` 开头，**不能直接填写 GitHub Pages 地址**。GitHub Pages 仅保留为在线构建产物托管。推荐使用本项目的零依赖 Node 静态服务：仅监听 `127.0.0.1:18765`、提供 CORS 与禁用缓存；登录后自动后台运行，无需每次打开终端。
 
 首次进入项目目录并运行 `npm install`、`npm run build`。需要 Node.js 22.15+，请保留项目目录及安装时使用的 Node 路径。
 
@@ -24,9 +24,9 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\install-windows-au
 powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\uninstall-windows-autostart.ps1
 ```
 
-注册当前用户登录时静默运行的 `RemNote-AI-Queue-Grader` 计划任务并立即启动，无需管理员权限。若已有 8080 服务，请先自行确认并停止对应服务；安装脚本不会强杀其他进程。
+注册当前用户登录时静默运行的 `RemNote-AI-Queue-Grader` 计划任务并立即启动，无需管理员权限。若已有 18765 服务，请先自行确认并停止对应服务；安装脚本不会强杀其他进程。
 
-然后在 RemNote「设置 → 插件 → 构建 → 从 localhost 开发」填写 **`http://localhost:8080`**，配置 API 地址、密钥和模型即可。更新源码后运行 `npm run build`，刷新 RemNote 插件即可读取新产物，无需重装自启。手动运行可用 `npm run serve`（仅在 8080 空闲时）；可通过环境变量 `PORT` 改手动服务端口。
+然后在 RemNote「设置 → 插件 → 构建 → 从 localhost 开发」填写 **`http://localhost:18765`**，配置 API 地址、密钥和模型即可。更新源码后运行 `npm run build`，刷新 RemNote 插件即可读取新产物，无需重装自启。手动运行可用 `npm run serve`（仅在 18765 空闲时）；静态服务、开发服务器和自启安装脚本均支持环境变量 `PORT` 覆盖默认端口，例如 `PORT=18766 bash scripts/install-macos-autostart.sh`（Windows 先设置 `$env:PORT = "18766"`）。
 
 ## 本地加载
 
@@ -34,7 +34,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\uninstall-windows-
 
 1. `npm install`
 2. `npm run dev`
-3. RemNote → 插件设置 → **Develop from localhost** → 输入 `http://localhost:8080`。
+3. RemNote → 插件设置 → **Develop from localhost** → 输入 `http://localhost:18765`。
 4. 打开复习队列，在卡片下方使用 **AI 批改** / **AI 多选**。
 
 开发服务器启用 HMR，修改文件后自动更新。`npm run build` 生成 `dist/` 和根目录 `PluginZip.zip`，可在 RemNote 插件设置中上传 ZIP 安装。

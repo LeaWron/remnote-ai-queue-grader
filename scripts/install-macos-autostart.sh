@@ -4,16 +4,21 @@ PROJECT_DIR="$(cd "$(dirname "$0")/.." && pwd -P)"
 NODE_BIN="$(command -v node || true)"
 LABEL="com.leawron.remnote-ai-queue-grader"
 DOMAIN="gui/$(id -u)"
+PORT_NUMBER="${PORT:-18765}"
+if [[ ! "$PORT_NUMBER" =~ ^[0-9]{1,5}$ ]] || (( 10#$PORT_NUMBER < 1 || 10#$PORT_NUMBER > 65535 )); then
+  echo 'PORT 必须为 1 到 65535 的整数。' >&2; exit 1
+fi
+PORT_NUMBER=$((10#$PORT_NUMBER))
 PLIST="$HOME/Library/LaunchAgents/$LABEL.plist"
 LOG="$HOME/Library/Logs/remnote-ai-queue-grader.log"
 [[ "$NODE_BIN" = /* && -x "$NODE_BIN" ]] || { echo '请先安装 Node.js 并确认 command -v node 返回绝对路径。' >&2; exit 1; }
 [[ -f "$PROJECT_DIR/dist/index.html" ]] || { echo '缺少 dist/，请先运行 npm install && npm run build。' >&2; exit 1; }
-LISTENERS="$(/usr/sbin/lsof -nP -t -iTCP:8080 -sTCP:LISTEN 2>/dev/null || true)"
+LISTENERS="$(/usr/sbin/lsof -nP -t -iTCP:"$PORT_NUMBER" -sTCP:LISTEN 2>/dev/null || true)"
 OWN_PID="$(launchctl print "$DOMAIN/$LABEL" 2>/dev/null | awk '/pid =/{print $3; exit}' || true)"
 for pid in $LISTENERS; do
   if [[ "$pid" != "$OWN_PID" ]]; then
-    echo '8080 已被其他进程占用；未停止或修改该进程：' >&2
-    /usr/sbin/lsof -nP -iTCP:8080 -sTCP:LISTEN >&2
+    echo "$PORT_NUMBER 已被其他进程占用；未停止或修改该进程：" >&2
+    /usr/sbin/lsof -nP -iTCP:"$PORT_NUMBER" -sTCP:LISTEN >&2
     exit 1
   fi
 done
@@ -28,7 +33,7 @@ cat > "$TEMP_PLIST" <<PLIST_XML
 <key>Label</key><string>$LABEL</string>
 <key>ProgramArguments</key><array><string>$(xml "$NODE_BIN")</string><string>$(xml "$PROJECT_DIR/scripts/serve-dist.cjs")</string></array>
 <key>WorkingDirectory</key><string>$(xml "$PROJECT_DIR")</string>
-<key>EnvironmentVariables</key><dict><key>PORT</key><string>8080</string></dict>
+<key>EnvironmentVariables</key><dict><key>PORT</key><string>$PORT_NUMBER</string></dict>
 <key>RunAtLoad</key><true/>
 <key>KeepAlive</key><true/>
 <key>ThrottleInterval</key><integer>10</integer>
@@ -42,9 +47,9 @@ mv "$TEMP_PLIST" "$PLIST"
 chmod 644 "$PLIST"
 launchctl bootstrap "$DOMAIN" "$PLIST"
 for attempt in {1..30}; do
-  if /usr/bin/curl -fsS --max-time 1 http://127.0.0.1:8080/manifest.json >/dev/null 2>&1; then
+  if /usr/bin/curl -fsS --max-time 1 "http://127.0.0.1:$PORT_NUMBER/manifest.json" >/dev/null 2>&1; then
     echo "已安装并启动：$PLIST"
-    echo 'RemNote 加载地址：http://localhost:8080'
+    echo "RemNote 加载地址：http://localhost:$PORT_NUMBER"
     exit 0
   fi
   sleep 0.2
