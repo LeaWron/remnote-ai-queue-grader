@@ -39,6 +39,14 @@ async function onActivate(plugin: ReactRNPlugin) {
       { key: '2', value: '2', label: '2 按钮：Again / Good' },
     ],
   });
+  await plugin.settings.registerDropdownSetting({
+    id: 'quizPrefetchMode', title: 'AI 多选自动出题', defaultValue: 'on_quiz_mode',
+    options: [
+      { key: 'on_quiz_mode', value: 'on_quiz_mode', label: '多选模式切卡自动生成（推荐，不浪费额度）' },
+      { key: 'always', value: 'always', label: '所有卡片后台预生成（切到多选秒出，会消耗额外额度）' },
+      { key: 'manual', value: 'manual', label: '关闭，仅手动点击生成' },
+    ],
+  });
   await plugin.settings.registerBooleanSetting({ id: 'autoFocusInput', title: '新卡片自动聚焦输入框', defaultValue: true });
   await plugin.settings.registerBooleanSetting({ id: 'soundOnComplete', title: 'AI 响应完成提示音', defaultValue: true });
   await plugin.app.registerWidget('queue', WidgetLocation.FlashcardUnder, { dimensions: { width: '100%', height: 'auto' } });
