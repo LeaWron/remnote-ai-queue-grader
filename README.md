@@ -2,6 +2,12 @@
 
 在复习卡片下方，用自己的 OpenAI 兼容 API 批改自由回答，或生成四选项单选/多选题。默认不展示标准答案；多选题提交后才展示正确选项与解析。AI 评估仅供学习参考；采纳评分按钮后会通过 RemNote 原生队列写入复习评分并进入下一张卡片。
 
+## 自托管加载（推荐）
+
+直接将 `https://leawron.github.io/remnote-ai-queue-grader/` 填入 RemNote 的「设置 → 插件 → 构建 → 从 localhost 开发」（Develop from localhost）即可加载，无需在本地开终端。加载后在插件设置中配置自己的 API 地址、密钥和模型。
+
+`main` 分支更新后，GitHub Actions 自动测试、构建并部署至 GitHub Pages。
+
 ## 本地加载
 
 需要 Node.js 22.15+（推荐 22 LTS）与 npm。
