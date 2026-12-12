@@ -3,31 +3,36 @@ const https = require('https');
 const fs = require('fs');
 const path = require('path');
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.json': 'application/json; charset=utf-8', '.md': 'text/markdown; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.gif': 'image/gif', '.ico': 'image/x-icon', '.webp': 'image/webp', '.woff': 'font/woff', '.woff2': 'font/woff2', '.txt': 'text/plain; charset=utf-8' };
-function proxyOllama(req, res, target) {
+function proxyRequest(req, res, target, general = false) {
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
   res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
   res.setHeader('Access-Control-Max-Age', '86400');
-  if (req.method === 'OPTIONS') { res.writeHead(204); res.end(); return; }
-  if (!['GET', 'POST'].includes(req.method)) {
-    res.writeHead(405, { Allow: 'GET, POST, OPTIONS' }); res.end(); return;
-  }
   const fail = () => {
     if (res.destroyed) return;
     if (res.headersSent) { res.destroy(); return; }
     res.writeHead(502, { 'Content-Type': 'application/json; charset=utf-8' });
-    res.end(JSON.stringify({ error: { message: '无法连接 Ollama 上游服务，请确认 Ollama 已启动及 OLLAMA_TARGET 配置正确。' } }));
+    res.end(JSON.stringify({ error: { message: general ? '无法连接 API 上游服务，请检查目标地址与网络。' : '无法连接 Ollama 上游服务，请确认 Ollama 已启动及 OLLAMA_TARGET 配置正确。' } }));
   };
   let proxyReq, proxyRes;
   try {
     const upstream = new URL(target);
-    if (!['http:', 'https:'].includes(upstream.protocol) || upstream.username || upstream.password || upstream.search || upstream.hash) { fail(); return; }
+    if (!['http:', 'https:'].includes(upstream.protocol) || upstream.username || upstream.password || (!general && upstream.search) || upstream.hash) throw new Error('Invalid proxy target');
+    const hostname = upstream.hostname.replace(/^\[|\]$/g, '').toLowerCase().replace(/\.$/, '');
+    const localHost = ['localhost', '127.0.0.1', '::1', '::ffff:7f00:1', '::ffff:127.0.0.1'].includes(hostname);
+    const targetPort = Number(upstream.port || (upstream.protocol === 'https:' ? 443 : 80));
+    const targetPath = decodeURIComponent(upstream.pathname);
+    if (general && localHost && targetPort === req.socket.localPort && /^\/(proxy|ollama)(\/|$)/.test(targetPath)) throw new Error('Self proxy forbidden');
+    if (req.method === 'OPTIONS') { res.writeHead(204); res.end(); return; }
+    if (!['GET', 'POST'].includes(req.method)) {
+      res.writeHead(405, { Allow: 'GET, POST, OPTIONS' }); res.end(); return;
+    }
     const headers = {};
     for (const key of ['content-type', 'authorization', 'accept']) {
       if (req.headers[key] !== undefined) headers[key] = req.headers[key];
     }
     const suffix = (req.url || '/ollama').slice('/ollama'.length);
-    const requestPath = upstream.pathname.replace(/\/+$/, '') + (suffix.startsWith('/') ? suffix : '/' + suffix);
+    const requestPath = general ? upstream.pathname + upstream.search : upstream.pathname.replace(/\/+$/, '') + (suffix.startsWith('/') ? suffix : '/' + suffix);
     // Use a fixed target hostname: even a //path suffix cannot redirect to another host.
     proxyReq = (upstream.protocol === 'https:' ? https : http).request({
       hostname: upstream.hostname.replace(/^\[|\]$/g, ''), port: upstream.port || undefined,
@@ -51,7 +56,13 @@ function proxyOllama(req, res, target) {
     req.on('error', () => proxyReq.destroy());
     res.on('close', () => { proxyRes?.destroy(); proxyReq.destroy(); });
     req.pipe(proxyReq);
-  } catch { proxyReq?.destroy(); fail(); }
+  } catch {
+    proxyReq?.destroy();
+    if (general && !res.headersSent && !res.destroyed) {
+      res.writeHead(400, { 'Content-Type': 'application/json; charset=utf-8' });
+      res.end(JSON.stringify({ error: { message: '无效代理目标：仅支持 HTTP/HTTPS，禁止认证 URL 和自环代理。' } }));
+    } else fail();
+  }
 }
 function createStaticServer(root = path.resolve(__dirname, '../dist'), ollamaTarget = process.env.OLLAMA_TARGET || 'http://127.0.0.1:11434') {
   const inside = (base, target) => target === base || target.startsWith(base + path.sep);
@@ -63,7 +74,12 @@ function createStaticServer(root = path.resolve(__dirname, '../dist'), ollamaTar
     res.setHeader('X-Content-Type-Options', 'nosniff');
     const fail = (status, message) => { res.writeHead(status, { 'Content-Type': 'text/plain; charset=utf-8' }); res.end(req.method === 'HEAD' ? undefined : message); };
     const rawPath = (req.url || '/').split(/[?#]/, 1)[0];
-    if (rawPath === '/ollama' || rawPath.startsWith('/ollama/')) { proxyOllama(req, res, ollamaTarget); return; }
+    if (rawPath === '/ollama' || rawPath.startsWith('/ollama/')) { proxyRequest(req, res, ollamaTarget); return; }
+    if (rawPath === '/proxy' || rawPath.startsWith('/proxy/')) {
+      let target = (req.url || '').slice('/proxy/'.length);
+      try { if (!/^https?:\/\//i.test(target)) target = decodeURIComponent(target); } catch { target = ''; }
+      proxyRequest(req, res, target, true); return;
+    }
     if (req.method === 'OPTIONS') { res.writeHead(204); res.end(); return; }
     if (!['GET', 'HEAD'].includes(req.method)) { res.setHeader('Allow', 'GET, HEAD, OPTIONS'); fail(405, 'Method not allowed'); return; }
     let pathname;

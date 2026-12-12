@@ -1,6 +1,21 @@
 import type { RNPlugin } from '@remnote/plugin-sdk';
 import { completionUrl, createSseParser, isLocalApiUrl } from './core';
 type Messages = { role: string; content: string }[];
+export function localProxyBase(plugin: Pick<RNPlugin, 'rootURL'>): string {
+  const candidates = [globalThis.location?.origin, plugin.rootURL];
+  for (const candidate of candidates) {
+    try {
+      if (!candidate) continue;
+      const url = new URL(candidate);
+      if (url.protocol === 'http:' && url.hostname === 'localhost') return url.origin;
+    } catch { /* A sandbox may expose an opaque or unavailable origin. */ }
+  }
+  return 'http://localhost:18765';
+}
+function isLocalProxy(endpoint: string): boolean {
+  const url = new URL(endpoint);
+  return isLocalApiUrl(endpoint) && /^\/(proxy|ollama)(\/|$)/.test(url.pathname);
+}
 async function request(plugin: RNPlugin, messages: Messages, signal: AbortSignal, stream: boolean) {
   const [base, key, model] = await Promise.all(['apiBaseUrl','apiKey','modelName'].map(id => plugin.settings.getSetting<string>(id)));
   signal.throwIfAborted();
@@ -9,7 +24,15 @@ async function request(plugin: RNPlugin, messages: Messages, signal: AbortSignal
   const headers: Record<string, string> = { 'Content-Type': 'application/json' };
   if (key?.trim()) headers.Authorization = `Bearer ${key.trim()}`;
   if (!model?.trim()) throw new Error('请先在插件设置中配置 modelName。');
-  return fetch(endpoint, { method: 'POST', signal, headers, body: JSON.stringify({ model: model.trim(), messages, temperature: 0.2, stream }) });
+  const init: RequestInit = { method: 'POST', signal, headers, body: JSON.stringify({ model: model.trim(), messages, temperature: 0.2, stream }) };
+  try { return await fetch(endpoint, init); }
+  catch (error) {
+    if (!(error instanceof TypeError) || signal.aborted || isLocalProxy(endpoint)) throw error;
+    try {
+      signal.throwIfAborted();
+      return await fetch(`${localProxyBase(plugin)}/proxy/${endpoint}`, init);
+    } catch { if (signal.aborted) signal.throwIfAborted(); throw error; }
+  }
 }
 function checkResponse(res: Response) {
   if (!res.ok) throw new Error(`AI 请求失败（HTTP ${res.status}）。请检查 API 地址、密钥、模型和额度。`);

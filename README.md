@@ -51,7 +51,15 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\uninstall-windows-
 - `soundOnComplete`：默认开启「AI 响应完成提示音」。批改首行分数出现即提示一次，直到结束才得到分数时补响一次；最终修订分数不重复响。多选生成成功仅在当前处于多选 Tab 时提示，后台预生成保持安静。取消或切卡后不再提示。浏览器静音/自动播放限制可能使提示音不可用，不影响评估。
 - `autoFocusInput`：默认开启，新卡片自动聚焦回答输入框；关闭可保留手动聚焦习惯。设置在切卡或切换模式时重新读取。
 
-点击评估/生成或启用自动出题时发送当前卡片的正面、背面及最多三层子节点（最多 150 个节点）到配置的接口；自由回答也会发送。插件不记录密钥或响应日志。远程服务由浏览器直接请求，需要允许 RemNote 插件的 CORS；Ollama 请使用下述本机代理。HTTPS 客户端也可能限制 HTTP 地址。网络、认证或额度失败会在界面显示中文提示。
+点击评估/生成或启用自动出题时发送当前卡片的正面、背面及最多三层子节点（最多 150 个节点）到配置的接口；自由回答也会发送。插件不记录密钥或响应日志。远程服务优先由浏览器直连；若 fetch 因 CORS/网络错误抛出 TypeError，会自动经本机 `/proxy/` 静默重试一次，兼容智谱等不返回 CORS 响应头的接口，用户无需改 API Base URL。请保持本机静态服务运行；Ollama 也可使用下述专用本机代理。HTTPS 客户端也可能限制 HTTP 地址。网络、认证或额度失败会在界面显示中文提示。
+
+## 通用 HTTP/HTTPS CORS 自动兜底
+
+智谱示例 `apiBaseUrl` 为 `https://open.bigmodel.cn/api/paas/v4`，模型和密钥按服务商配置即可。批改流式、多选 JSON 和追问都优先直连；未取消的直连 fetch 抛出 TypeError 时，自动向 `http://localhost:18765/proxy/https://open.bigmodel.cn/api/paas/v4/chat/completions` 重试一次。只在网络请求抛错时重试，不把正常返回的 HTTP 认证/额度错误当作 CORS；已使用 `/proxy/` 或 `/ollama/` 时不会再次套代理。
+
+代理基址优先取插件页面的 localhost origin，沙箱 origin 为 `null` 时取 SDK `rootURL` 中的 localhost origin，最后回退至 `http://localhost:18765`。非默认端口会随有效 localhost origin/rootURL 自动识别。手动调用支持 `/proxy/` 后直接拼完整 HTTP/HTTPS URL，或拼 `encodeURIComponent` 编码后的 URL。
+
+代理仅监听本机，移除浏览器 Origin/Referer/Host，保留 Content-Type/Authorization/Accept，流式透传 SSE 并在客户端取消时断开上游。目标仅允许 HTTP/HTTPS，不允许指向本服务代理路由的自环请求。首次升级需重载后台服务以启用新路由。
 
 ## Ollama：使用本机代理
 

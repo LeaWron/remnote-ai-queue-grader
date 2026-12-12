@@ -67,3 +67,29 @@ test('客户端断开会终止上游流，不残留推理连接', {timeout:5000}
   try{await new Promise<void>((resolve,reject)=>{const req=http.get(`http://127.0.0.1:${port}/ollama/stream`,res=>{res.once('data',()=>{res.destroy();resolve();});res.on('error',()=>{});});req.on('error',reject);});await closed;}
   finally{await close(proxy);await close(upstream);}
 });
+test('通用 /proxy/ 支持原始/编码完整 URL，透传 POST/查询/认证但剥离来源头', async () => {
+  const seen: {url:string;headers:http.IncomingHttpHeaders;body:string}[]=[];
+  const upstream=http.createServer(async(req,res)=>{
+    let body='';for await(const chunk of req)body+=chunk;
+    seen.push({url:req.url!,headers:req.headers,body});
+    res.writeHead(200,{'Content-Type':'application/json','Access-Control-Allow-Origin':'wrong'});res.end('{"ok":true}');
+  });
+  const target=await listen(upstream),proxy:http.Server=createStaticServer(),port=await listen(proxy);
+  try{
+    const url=`http://127.0.0.1:${target}/v1/chat/completions?x=%2F`;
+    for(const suffix of [url,encodeURIComponent(url)]) {
+      const preflight=await request(port,'/proxy/'+suffix,'OPTIONS');assert.equal(preflight.status,204);assert.equal(preflight.headers['access-control-allow-origin'],'*');
+      const response=await request(port,'/proxy/'+suffix,'POST','{"model":"test"}');assert.equal(response.status,200);assert.equal(response.headers['access-control-allow-origin'],'*');assert.equal(response.body,'{"ok":true}');
+    }
+    assert.equal(seen.length,2);
+    for(const call of seen){assert.equal(call.url,'/v1/chat/completions?x=%2F');assert.equal(call.body,'{"model":"test"}');assert.equal(call.headers.origin,undefined);assert.equal(call.headers.referer,undefined);assert.equal(call.headers.host,`127.0.0.1:${target}`);assert.equal(call.headers.authorization,'Bearer test-placeholder');}
+  }finally{await close(proxy);await close(upstream);}
+});
+test('通用代理拒绝非法协议与自环，保留 CORS 错误头', async () => {
+  const proxy:http.Server=createStaticServer(),port=await listen(proxy);
+  try{
+    for(const target of ['file:///etc/passwd','ftp://example.com/file','javascript:alert(1)','not-a-url',`http://localhost:${port}/proxy/http://example.com`,`http://localhost.:${port}/proxy/http://example.com`,`http://127.0.0.1:${port}/proxy/https://example.com`,`http://[::1]:${port}/ollama/v1`,`http://127.0.0.1:${port}/%70roxy/http://example.com`]) {
+      const response=await request(port,'/proxy/'+encodeURIComponent(target),'POST','{}');assert.equal(response.status,400,target);assert.equal(response.headers['access-control-allow-origin'],'*');assert.ok(JSON.parse(response.body).error);
+    }
+  }finally{await close(proxy);}
+});
