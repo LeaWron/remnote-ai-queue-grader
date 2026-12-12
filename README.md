@@ -43,7 +43,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\uninstall-windows-
 
 在 RemNote 的本插件设置中填写：
 
-- `apiBaseUrl`：默认 `https://api.openai.com/v1`。DeepSeek、OpenRouter 等填写服务商提供的兼容基础地址；Ollama 示例 `http://localhost:11434/v1`。也支持直接粘贴以 `/chat/completions` 结尾的完整地址。
+- `apiBaseUrl`：默认 `https://api.openai.com/v1`。DeepSeek、OpenRouter 等填写服务商提供的兼容基础地址；Ollama 推荐 `http://localhost:18765/ollama/v1`（通过本机代理）。也支持直接粘贴以 `/chat/completions` 结尾的完整地址。
 - `apiKey`：服务商 API Key。此设置是 SDK 普通字符串设置，不是密码保险箱；不要截图分享。本地服务（`localhost`、`127.0.0.1`、`[::1]`）可留空，留空时不发送认证头。
 - `modelName`：默认 `gpt-4o-mini`，替换为目标服务的准确模型名称。
 - `ratingButtonMode`：默认 `4`。与 RemNote 原生按钮模式保持一致；插件内不再渲染评分按钮，推荐与 Enter 角标仅显示于原生大按钮。四按钮分数映射：<60 忘记、60–74 困难、75–89 良好、≥90 简单；选 `2` 时仅提供忘记/记住，以60分为界。
@@ -51,7 +51,15 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\uninstall-windows-
 - `soundOnComplete`：默认开启「AI 响应完成提示音」。批改首行分数出现即提示一次，直到结束才得到分数时补响一次；最终修订分数不重复响。多选生成成功仅在当前处于多选 Tab 时提示，后台预生成保持安静。取消或切卡后不再提示。浏览器静音/自动播放限制可能使提示音不可用，不影响评估。
 - `autoFocusInput`：默认开启，新卡片自动聚焦回答输入框；关闭可保留手动聚焦习惯。设置在切卡或切换模式时重新读取。
 
-点击评估/生成或启用自动出题时发送当前卡片的正面、背面及最多三层子节点（最多 150 个节点）到配置的接口；自由回答也会发送。插件不记录密钥或响应日志。浏览器直接请求，服务必须允许来自 RemNote 插件的 CORS；本地 Ollama 需配置允许的来源，HTTPS 客户端也可能限制 HTTP 地址。网络、认证或额度失败会在界面显示中文提示。
+点击评估/生成或启用自动出题时发送当前卡片的正面、背面及最多三层子节点（最多 150 个节点）到配置的接口；自由回答也会发送。插件不记录密钥或响应日志。远程服务由浏览器直接请求，需要允许 RemNote 插件的 CORS；Ollama 请使用下述本机代理。HTTPS 客户端也可能限制 HTTP 地址。网络、认证或额度失败会在界面显示中文提示。
+
+## Ollama：使用本机代理
+
+将 `apiBaseUrl` 设置为 **`http://localhost:18765/ollama/v1`**，`apiKey` 可留空，`modelName` 填已安装的 Ollama 模型名。静态后台服务将 `/ollama/*` 转发至默认 `http://127.0.0.1:11434`，保留 SSE 流式输出；请确认 Ollama 已启动。
+
+RemNote 沙箱可能发送 `Origin: null`，直接访问 Ollama 会被其 CORS 中间件拒绝。本代理在本机处理预检，转发时不携带浏览器的 Origin/Referer/Host，无需设置 `OLLAMA_ORIGINS`。客户端取消时上游请求一并中止；上游无法连接时返回带 CORS 的 502 JSON 错误。
+
+手动启动时可用 `OLLAMA_TARGET=http://127.0.0.1:11434 npm run serve` 覆盖上游（Windows：先设置 `$env:OLLAMA_TARGET`）。后台自启默认使用上述上游；如需修改，请在 LaunchAgent/计划任务运行环境中配置 `OLLAMA_TARGET` 后重载。服务始终仅监听环回地址。
 
 ## 操作与实现
 
